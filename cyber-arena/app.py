@@ -295,16 +295,26 @@ race_winner = None
 
 def new_car(sid, name):
     index = len(race_players)
+    x = 580 + index * 40
+    y = 130
+
+    rx = (x - 600) / 390
+    ry = (y - 375) / 245
+    theta = math.atan2(ry, rx)
+    progress = ((theta + math.pi/2) % (2*math.pi)) / (2*math.pi)
+
     return {
         "id": sid,
         "name": name,
-        "x": 600 + index * 35,
-        "y": 130 + index * 35,
+        "x": x,
+        "y": y,
         "angle": 0,
         "speed": 0,
         "lap": 0,
-        "progress": 0,
-        "previous": 0,
+        "progress": progress,
+        "previous": progress,
+        "progress_unwrapped": 0.0,
+        "next_checkpoint": 1,
         "place": index + 1,
         "color": ["#00eaff", "#ff438e"][index % 2],
         "input": {},
@@ -351,14 +361,25 @@ def race_restart():
             emit("race_notice", {"text": "Čeká se na druhého závodníka."})
             return
         for i, p in enumerate(race_players.values()):
+            x = 580 + i * 40
+            y = 130
+
+            rx = (x - 600) / 390
+            ry = (y - 375) / 245
+            theta = math.atan2(ry, rx)
+            progress = ((theta + math.pi/2) % (2*math.pi)) / (2*math.pi)
+
             p.update({
-                "x": 600 + i * 35,
-                "y": 130 + i * 35,
+                "x": x,
+                "y": y,
                 "angle": 0,
                 "speed": 0,
                 "lap": 0,
-                "progress": 0,
-                "previous": 0,
+                "progress": progress,
+                "previous": progress,
+                "progress_unwrapped": 0.0,
+                "next_checkpoint": 1,
+                "input": {},
                 "finished": False
             })
         race_countdown = 4
@@ -422,25 +443,76 @@ def race_loop():
                     p["x"] += math.cos(p["angle"]) * p["speed"] * dt
                     p["y"] += math.sin(p["angle"]) * p["speed"] * dt
 
-                    # Track detection
+                    # SERVER-SIDE ANTI-CHEAT CHECKPOINT SYSTEM
                     rx = (p["x"] - 600) / 390
                     ry = (p["y"] - 375) / 245
                     distance = math.sqrt(rx*rx + ry*ry)
 
-                    if distance < .78 or distance > 1.18:
-                        p["speed"] *= max(0, 1 - 2.5*dt)
+                    outer_radius = math.sqrt(
+                        ((p["x"] - 600) / 445) ** 2 +
+                        ((p["y"] - 375) / 295) ** 2
+                    )
+
+                    inner_radius = math.sqrt(
+                        ((p["x"] - 600) / 390) ** 2 +
+                        ((p["y"] - 375) / 245) ** 2
+                    )
+
+                    # Pouze skutecna vozovka mezi obema elipsami.
+                    on_track = (
+                        outer_radius <= 1.0 and
+                        inner_radius >= 1.0
+                    )
+
+                    if not on_track:
+                        p["speed"] *= max(0, 1 - 2.5 * dt)
 
                     p["x"] = max(20, min(1180, p["x"]))
                     p["y"] = max(20, min(730, p["y"]))
 
                     theta = math.atan2(ry, rx)
-                    progress = ((theta + math.pi/2) % (2*math.pi)) / (2*math.pi)
+                    progress = (
+                        (theta + math.pi/2) % (2*math.pi)
+                    ) / (2*math.pi)
 
-                    if p["previous"] > .85 and progress < .15 and p["speed"] > 30:
-                        p["lap"] += 1
+                    previous = p["previous"]
 
+                    # Signed angular movement:
+                    # positive = forward, negative = backwards
+                    delta = ((progress - previous + 0.5) % 1.0) - 0.5
+
+                    # Update position history even when reversing.
                     p["previous"] = progress
                     p["progress"] = progress
+
+                    # Only accept plausible forward movement on track.
+                    # Large jumps are rejected.
+                    if on_track and 0 < delta <= 0.03:
+                        new_progress = p["progress_unwrapped"] + delta
+
+                        # Four mandatory checkpoints per lap.
+                        target = p["next_checkpoint"] * 0.25
+
+                        if new_progress >= target and p["speed"] > 30:
+                            p["next_checkpoint"] += 1
+
+                            # Every fourth checkpoint completes one lap.
+                            if p["next_checkpoint"] % 4 == 1:
+                                p["lap"] += 1
+
+                                if p["lap"] >= RACE_LAPS:
+                                    p["finished"] = True
+
+                                    if not race_finished:
+                                        race_finished = True
+                                        race_winner = p["name"]
+                                        socketio.emit(
+                                            "race_winner",
+                                            {"name": race_winner}
+                                        )
+
+                        p["progress_unwrapped"] = new_progress
+
 
                     if p["lap"] >= RACE_LAPS:
                         p["finished"] = True
@@ -488,4 +560,4 @@ if __name__ == "__main__":
     print("       CYBER ARENA 2.0")
     print(" http://192.168.10.40:5000")
     print("="*40)
-    socketio.run(app, host="0.0.0.0", port=5000)
+    socketio.run(app, host="0.0.0.0", port=5000, allow_unsafe_werkzeug=True)

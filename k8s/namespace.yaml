@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: arcade
+  annotations:
+    field.cattle.io/containerDefaultResourceLimit: '{}'
+    field.cattle.io/projectId: c-m-7ms9l27s:p-hxgdl
+  labels:
+    field.cattle.io/projectId: p-hxgdl

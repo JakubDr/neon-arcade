@@ -1,0 +1,50 @@
+.back-menu-btn {
+    position: fixed;
+    top: 18px;
+    left: 18px;
+    z-index: 99999;
+
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+
+    padding: 12px 19px;
+
+    color: #00eaff;
+    background: rgba(8, 18, 30, 0.92);
+
+    border: 1px solid #00eaff;
+    border-radius: 10px;
+
+    font-family: Arial, sans-serif;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    text-decoration: none;
+    text-transform: uppercase;
+
+    box-shadow: 0 0 12px rgba(0, 234, 255, 0.25);
+
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.back-menu-btn:hover {
+    color: #08121e;
+    background: #00eaff;
+    box-shadow: 0 0 25px #00eaff;
+    transform: translateY(-2px);
+}
+
+.back-menu-btn:active {
+    transform: scale(0.96);
+}
+
+@media (max-width: 600px) {
+    .back-menu-btn {
+        top: 10px;
+        left: 10px;
+        padding: 10px 13px;
+        font-size: 11px;
+    }
+}

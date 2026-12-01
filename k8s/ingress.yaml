@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: neon-arcade
+  namespace: arcade
+  annotations:
+    kubernetes.io/tls-acme: "true"
+    acme.cert-manager.io/http01-edit-in-place: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - neon-arcade.kube.sspu-opava.cz
+      secretName: neon-arcade-tls
+  rules:
+    - host: neon-arcade.kube.sspu-opava.cz
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: neon-arcade
+                port:
+                  number: 80
