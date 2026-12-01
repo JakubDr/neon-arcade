@@ -9,6 +9,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:#050713;color:#eafaff;font-family:Arial,sans-serif;overflow:hidden}
 canvas{display:block;width:100vw;height:100vh;cursor:crosshair}
+canvas.is-dead{image-rendering:pixelated}
 #hud{position:fixed;inset:0;pointer-events:none}
 .logo{position:absolute;top:20px;left:25px;font-size:23px;font-weight:1000;letter-spacing:4px;color:#00f5ff;text-shadow:0 0 20px #00eaff}
 .logo small{display:block;font-size:9px;letter-spacing:5px;color:#ff3d91;margin-top:5px}
@@ -36,6 +37,12 @@ h3{font-size:11px;letter-spacing:3px;color:#00eaff;margin:0 0 12px}
 input{width:100%;padding:14px;margin:15px 0;background:#050c18;border:1px solid #31556a;border-radius:6px;color:white;font-size:16px}
 button{width:100%;padding:15px;border:0;border-radius:6px;background:linear-gradient(100deg,#00d8e9,#00ffa8);color:#04121a;font-weight:900;letter-spacing:2px;cursor:pointer}
 button:hover{filter:brightness(1.2);box-shadow:0 0 25px #00eaff77}
+#deathScreen{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#03081355;pointer-events:none}
+.death-card{width:min(360px,88vw);padding:28px;background:#081522f2;border:1px solid #00f5a0;border-radius:10px;box-shadow:0 0 45px #00ff9d33;text-align:center;pointer-events:auto}
+.death-card h2{margin:0 0 10px;color:#00f5a0;font-size:19px;letter-spacing:4px;text-shadow:0 0 16px #00ff9d66}
+.death-card p{margin:0 0 20px;color:#a4b9ca;font-size:12px;line-height:1.6}
+#respawnButton{background:linear-gradient(100deg,#00c978,#00ff9d);color:#03150e;font-size:14px;letter-spacing:4px;box-shadow:0 0 22px #00ff9d55}
+#respawnButton:hover{box-shadow:0 0 30px #00ff9d99}
 #connection{margin-top:18px;font-size:10px;color:#8199ac;letter-spacing:2px}
 #round{position:absolute;top:20px;left:50%;transform:translateX(-50%);font-size:10px;color:#8ca8bb;letter-spacing:3px}
 #dash{color:#00eaff}
@@ -96,13 +103,22 @@ button:hover{filter:brightness(1.2);box-shadow:0 0 25px #00eaff77}
   <div id="connection">CONNECTING TO LOCAL SERVER...</div>
  </div>
 </div>
+<div id="deathScreen" aria-hidden="true" aria-live="assertive">
+ <div class="death-card">
+  <h2>SIGNÁL ZTRACEN</h2>
+  <p>Byl jsi vyřazen z arény.<br>Stiskni tlačítko a vrať se do boje.</p>
+  <button id="respawnButton" type="button">respawn</button>
+ </div>
+</div>
 <script>
 const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
 const W=1200,H=750;
+const PIXEL_SCALE=10;
 let players=[],bullets=[],pickups=[],effects=[],myId=null,joined=false;
-let keys={},mouse={x:600,y:375},fire=false,weapon="laser",dash=false;
+let keys={},mouse={x:600,y:375},fire=false,weapon="laser",dash=false,isDead=false;
 let particles=[],lastFrame=0;
-function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)}
+function resize(){const scale=devicePixelRatio/(isDead?PIXEL_SCALE:1);canvas.width=Math.max(1,Math.round(innerWidth*scale));canvas.height=Math.max(1,Math.round(innerHeight*scale));ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)}
+function setDeadState(dead){if(isDead===dead)return;isDead=dead;canvas.classList.toggle("is-dead",dead);const screen=document.getElementById("deathScreen");screen.style.display=dead?"flex":"none";screen.setAttribute("aria-hidden",String(!dead));resize()}
 addEventListener("resize",resize);resize();
 
 const walls=[
@@ -119,6 +135,7 @@ socket.on("state",s=>{
  players=s.players;bullets=s.bullets;pickups=s.pickups;effects=s.effects;
  const me=players.find(p=>p.id===myId);
  if(me){
+  setDeadState(me.dead);
   document.getElementById("hp").style.width=me.hp+"%";
   document.getElementById("shield").style.width=me.shield+"%";
   document.getElementById("hptext").textContent="HEALTH "+me.hp;
@@ -137,6 +154,7 @@ document.getElementById("play").onclick=()=>{
  if(!socket.connected){alert("Server není připojen.");return}
  socket.emit("join",{name:document.getElementById("name").value});
 };
+document.getElementById("respawnButton").onclick=()=>socket.emit("respawn");
 addEventListener("keydown",e=>{
  const k=e.key.toLowerCase();keys[k]=true;
  if([" ","arrowup","arrowdown"].includes(k))e.preventDefault();
@@ -204,7 +222,7 @@ function drawPickups(t){
 }
 function drawPlayers(t){
  players.forEach(p=>{
-  if(p.respawn>0)return;
+  if(p.dead)return;
   ctx.save();ctx.translate(p.x,p.y);
   glow(p.color,25);ctx.fillStyle=p.color;
   ctx.beginPath();ctx.arc(0,0,17,0,Math.PI*2);ctx.fill();

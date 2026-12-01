@@ -61,7 +61,7 @@ def create_player(sid, name):
         "angle": 0, "weapon": "laser",
         "input": {}, "cooldown": 0, "dash": 0,
         "dash_cooldown": 0, "speed_boost": 0,
-        "respawn": 0
+        "dead": False
     }
 
 @app.route("/")
@@ -107,6 +107,22 @@ def player_input(data):
                 "weapon": str(data.get("weapon", "laser"))
             }
 
+@socketio.on("respawn")
+def respawn_player():
+    with lock:
+        p = players.get(request.sid)
+        if not p or not p["dead"]:
+            return
+
+        p["x"], p["y"] = spawn_position()
+        p["hp"] = 100
+        p["shield"] = 0
+        p["dead"] = False
+        p["input"] = {}
+        p["dash"] = 0
+        p["cooldown"] = 0
+        p["speed_boost"] = 0
+
 @socketio.on("disconnect")
 def disconnect():
     with lock:
@@ -136,12 +152,7 @@ def game_loop():
 
         with lock:
             for sid, p in list(players.items()):
-                if p["respawn"] > 0:
-                    p["respawn"] -= dt
-                    if p["respawn"] <= 0:
-                        p["x"], p["y"] = spawn_position()
-                        p["hp"] = 100
-                        p["shield"] = 0
+                if p["dead"]:
                     continue
 
                 c = p["input"]
@@ -204,7 +215,7 @@ def game_loop():
 
                 if not remove:
                     for sid, p in players.items():
-                        if sid == b["owner"] or p["respawn"] > 0:
+                        if sid == b["owner"] or p["dead"]:
                             continue
                         if math.hypot(p["x"]-b["x"], p["y"]-b["y"]) < 23:
                             damage_player(p, b["damage"])
@@ -216,7 +227,8 @@ def game_loop():
 
                             if p["hp"] <= 0:
                                 p["deaths"] += 1
-                                p["respawn"] = 2.5
+                                p["dead"] = True
+                                p["input"] = {}
                                 killer = players.get(b["owner"])
                                 if killer:
                                     killer["kills"] += 1
@@ -236,7 +248,7 @@ def game_loop():
                     continue
 
                 for p in players.values():
-                    if p["respawn"] > 0:
+                    if p["dead"]:
                         continue
                     if math.hypot(p["x"]-pickup["x"], p["y"]-pickup["y"]) < 28:
                         if pickup["kind"] == "health":
@@ -265,7 +277,7 @@ def game_loop():
                     {k: p[k] for k in (
                         "id", "name", "x", "y", "color", "hp",
                         "shield", "score", "kills", "deaths",
-                        "angle", "weapon", "respawn",
+                        "angle", "weapon", "dead",
                         "dash_cooldown", "speed_boost"
                     )}
                     for p in players.values()
