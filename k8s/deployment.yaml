@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: neon-arcade
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: neon-arcade
+  template:
+    metadata:
+      labels:
+        app: neon-arcade
+    spec:
+      containers:
+        - name: neon-arcade
+          image: neon-arcade:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
