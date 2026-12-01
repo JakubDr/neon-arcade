@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: neon-arcade
+  namespace: arcade
 spec:
   replicas: 1
   selector:
@@ -12,9 +13,11 @@ spec:
       labels:
         app: neon-arcade
     spec:
+      imagePullSecrets:
+        - name: ghcr-pull
       containers:
         - name: neon-arcade
-          image: neon-arcade:1.0
-          imagePullPolicy: IfNotPresent
+          image: ghcr.io/jakubdr/neon-arcade:1.0
+          imagePullPolicy: Always
           ports:
             - containerPort: 5000

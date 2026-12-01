@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZOMBIE APOCALYPSE | NEON ARCADE</title>
+<link rel="stylesheet" href="/static/zombie/zombie.css">
+<script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <header>
+    <div class="brand">ZOMBIE <span>APOCALYPSE</span>
+      <small>GLOBAL SURVIVAL NETWORK</small>
+    </div>
+    <div class="wave">WAVE <b id="wave">0</b></div>
+    <div class="online">● ONLINE <b id="online">0</b></div>
+  </header>
+
+  <div class="left-panel">
+    <div class="label">SURVIVOR STATUS</div>
+    <div class="health-text">HEALTH <b id="health">100</b></div>
+    <div class="bar"><div id="healthbar"></div></div>
+    <div class="ammo-text">AMMUNITION <b id="ammo">120</b></div>
+    <div class="bar ammo-bar"><div id="ammobar"></div></div>
+    <div class="stats">
+      <div>KILLS <b id="kills">0</b></div>
+      <div>SCORE <b id="score">0</b></div>
+    </div>
+  </div>
+
+  <div class="right-panel">
+    <h3>◈ SURVIVOR LEADERBOARD</h3>
+    <div id="leaderboard">Waiting for survivors...</div>
+  </div>
+
+  <div id="notice"></div>
+
+  <div class="bottom">
+    <span>WASD — MOVE</span>
+    <span>MOUSE — AIM</span>
+    <span>CLICK — SHOOT</span>
+    <span>R — RELOAD</span>
+  </div>
+
+  <div id="crosshair"></div>
+</div>
+
+<div id="menu">
+  <div class="menu-box">
+    <div class="warning">⚠ HUMANITY IS FALLING ⚠</div>
+    <h1>ZOMBIE<br><span>APOCALYPSE</span></h1>
+    <p>The world is gone. Your survival is not guaranteed.</p>
+    <input id="playername" maxlength="16" value="Survivor" placeholder="Survivor name">
+    <button id="play">ENTER THE APOCALYPSE</button>
+    <div id="connection">CONNECTING TO SURVIVAL NETWORK...</div>
+    <div class="controls">
+      WASD MOVEMENT · MOUSE AIM · LEFT CLICK FIRE · R RELOAD
+    </div>
+  </div>
+</div>
+
+<script src="/static/zombie/zombie.js"></script>
+</body>
+</html>

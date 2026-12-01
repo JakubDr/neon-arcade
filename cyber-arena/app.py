@@ -72,6 +72,12 @@ def index():
 def arena():
     return render_template("arena.html")
 
+
+
+@app.route("/zombie")
+def zombie():
+    return render_template("zombie.html")
+
 @app.route("/race")
 def race():
     return render_template("race.html")
@@ -561,3 +567,268 @@ if __name__ == "__main__":
     print(" http://192.168.10.40:5000")
     print("="*40)
     socketio.run(app, host="0.0.0.0", port=5000, allow_unsafe_werkzeug=True)
+
+# ================= ZOMBIE APOCALYPSE =================
+
+zombie_players = {}
+zombie_bullets = []
+zombies = []
+zombie_pickups = []
+zombie_wave = 0
+zombie_lock = RLock()
+zombie_last_spawn = 0
+
+ZOMBIE_W = 1600
+ZOMBIE_H = 900
+
+def zombie_spawn():
+    side = random.randrange(4)
+    if side == 0:
+        return random.randint(30, ZOMBIE_W-30), 25
+    if side == 1:
+        return random.randint(30, ZOMBIE_W-30), ZOMBIE_H-25
+    if side == 2:
+        return 25, random.randint(30, ZOMBIE_H-30)
+    return ZOMBIE_W-25, random.randint(30, ZOMBIE_H-30)
+
+def zombie_new_player(sid, name):
+    return {
+        "id": sid,
+        "name": name,
+        "x": random.randint(650,950),
+        "y": random.randint(350,550),
+        "hp": 100,
+        "ammo": 120,
+        "score": 0,
+        "kills": 0,
+        "deaths": 0,
+        "angle": 0,
+        "input": {},
+        "cooldown": 0,
+        "reload": 0,
+        "respawn": 0,
+        "color": random.choice(COLORS),
+        "alive": True
+    }
+
+@socketio.on("zombie_join")
+def zombie_join(data):
+    sid = request.sid
+    name = str(data.get("name", "Survivor")).strip()[:16] or "Survivor"
+
+    with zombie_lock:
+        if sid not in zombie_players:
+            zombie_players[sid] = zombie_new_player(sid, name)
+
+    emit("zombie_joined", {"id": sid})
+
+@socketio.on("zombie_input")
+def zombie_input(data):
+    with zombie_lock:
+        p = zombie_players.get(request.sid)
+        if p:
+            p["input"] = {
+                "w": bool(data.get("w")),
+                "a": bool(data.get("a")),
+                "s": bool(data.get("s")),
+                "d": bool(data.get("d")),
+                "fire": bool(data.get("fire")),
+                "reload": bool(data.get("reload")),
+                "angle": float(data.get("angle", 0))
+            }
+
+def zombie_spawn_wave():
+    global zombie_wave
+
+    zombie_wave += 1
+    count = min(5 + zombie_wave * 3, 60)
+
+    for _ in range(count):
+        x, y = zombie_spawn()
+        zombies.append({
+            "id": f"{zombie_wave}-{random.random()}",
+            "x": x,
+            "y": y,
+            "hp": 40 + zombie_wave * 8,
+            "speed": min(55 + zombie_wave * 3, 140),
+            "damage": min(12 + zombie_wave, 35),
+            "attack": 0
+        })
+
+@socketio.on("zombie_disconnect")
+def zombie_disconnect():
+    with zombie_lock:
+        zombie_players.pop(request.sid, None)
+        zombie_bullets[:] = [
+            b for b in zombie_bullets
+            if b["owner"] != request.sid
+        ]
+
+def zombie_game_loop():
+    global zombie_wave, zombie_last_spawn
+
+    previous = time.monotonic()
+
+    while True:
+        now = time.monotonic()
+        dt = min(now - previous, 0.05)
+        previous = now
+
+        with zombie_lock:
+
+            active = [
+                p for p in zombie_players.values()
+                if p["alive"] and p["respawn"] <= 0
+            ]
+
+            if active and not zombies and now - zombie_last_spawn > 3:
+                zombie_spawn_wave()
+                zombie_last_spawn = now
+                socketio.emit("zombie_notice", {
+                    "text": f"WAVE {zombie_wave} INCOMING!"
+                })
+
+            for p in zombie_players.values():
+
+                if p["respawn"] > 0:
+                    p["respawn"] -= dt
+                    if p["respawn"] <= 0:
+                        p.update({
+                            "hp": 100,
+                            "alive": True,
+                            "x": random.randint(650,950),
+                            "y": random.randint(350,550)
+                        })
+                    continue
+
+                if not p["alive"]:
+                    continue
+
+                c = p["input"]
+
+                dx = int(c.get("d", False)) - int(c.get("a", False))
+                dy = int(c.get("s", False)) - int(c.get("w", False))
+
+                length = math.hypot(dx, dy) or 1
+                speed = 240
+
+                p["x"] = max(25, min(
+                    ZOMBIE_W-25,
+                    p["x"] + dx/length*speed*dt
+                ))
+                p["y"] = max(25, min(
+                    ZOMBIE_H-25,
+                    p["y"] + dy/length*speed*dt
+                ))
+
+                p["angle"] = c.get("angle", 0)
+                p["cooldown"] = max(0, p["cooldown"]-dt)
+                p["reload"] = max(0, p["reload"]-dt)
+
+                if c.get("reload") and p["reload"] <= 0:
+                    p["ammo"] = 120
+                    p["reload"] = 1.5
+
+                if c.get("fire") and p["cooldown"] <= 0 and p["ammo"] > 0:
+                    p["cooldown"] = 0.14
+                    p["ammo"] -= 1
+
+                    angle = p["angle"]
+                    zombie_bullets.append({
+                        "owner": p["id"],
+                        "x": p["x"],
+                        "y": p["y"],
+                        "vx": math.cos(angle)*850,
+                        "vy": math.sin(angle)*850,
+                        "life": 1.4
+                    })
+
+            for b in zombie_bullets[:]:
+                b["x"] += b["vx"]*dt
+                b["y"] += b["vy"]*dt
+                b["life"] -= dt
+
+                hit = None
+
+                for z in zombies:
+                    if math.hypot(z["x"]-b["x"], z["y"]-b["y"]) < 24:
+                        hit = z
+                        break
+
+                if hit:
+                    hit["hp"] -= 25
+                    zombie_bullets.remove(b)
+
+                    if hit["hp"] <= 0:
+                        zombies.remove(hit)
+                        owner = zombie_players.get(b["owner"])
+                        if owner:
+                            owner["score"] += 100
+                            owner["kills"] += 1
+
+                elif b["life"] <= 0:
+                    zombie_bullets.remove(b)
+
+            for z in zombies:
+                targets = [
+                    p for p in zombie_players.values()
+                    if p["alive"] and p["respawn"] <= 0
+                ]
+
+                if not targets:
+                    break
+
+                target = min(
+                    targets,
+                    key=lambda p: math.hypot(
+                        p["x"]-z["x"], p["y"]-z["y"]
+                    )
+                )
+
+                dx = target["x"]-z["x"]
+                dy = target["y"]-z["y"]
+                distance = math.hypot(dx,dy) or 1
+
+                if distance > 25:
+                    z["x"] += dx/distance*z["speed"]*dt
+                    z["y"] += dy/distance*z["speed"]*dt
+                else:
+                    z["attack"] -= dt
+                    if z["attack"] <= 0:
+                        target["hp"] -= z["damage"]
+                        z["attack"] = 0.8
+
+                        if target["hp"] <= 0:
+                            target["hp"] = 0
+                            target["alive"] = False
+                            target["deaths"] += 1
+                            target["respawn"] = 5
+
+            state = {
+                "wave": zombie_wave,
+                "players": [
+                    {
+                        k: p[k] for k in (
+                            "id","name","x","y","hp","ammo",
+                            "score","kills","deaths","angle",
+                            "color","alive","respawn"
+                        )
+                    }
+                    for p in zombie_players.values()
+                ],
+                "zombies": [
+                    {
+                        k: z[k] for k in ("x","y","hp","speed")
+                    }
+                    for z in zombies
+                ],
+                "bullets": [
+                    {"x":b["x"],"y":b["y"]}
+                    for b in zombie_bullets
+                ]
+            }
+
+        socketio.emit("zombie_state", state)
+        socketio.sleep(1/30)
+
+socketio.start_background_task(zombie_game_loop)

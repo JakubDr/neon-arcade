@@ -1,0 +1,241 @@
+*{box-sizing:border-box}
+body{
+ margin:0;
+ overflow:hidden;
+ background:#08090b;
+ color:#f4f4f4;
+ font-family:Arial,sans-serif;
+}
+canvas{
+ display:block;
+ width:100vw;
+ height:100vh;
+ cursor:crosshair;
+}
+#hud{
+ position:fixed;
+ inset:0;
+ pointer-events:none;
+}
+header{
+ position:absolute;
+ top:0;
+ left:0;
+ width:100%;
+ height:85px;
+ padding:17px 25px;
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ background:linear-gradient(#080b0ef0,transparent);
+}
+.brand{
+ font-size:24px;
+ font-weight:1000;
+ letter-spacing:4px;
+ color:#ff313e;
+ text-shadow:0 0 20px #ff001f;
+}
+.brand span{color:white}
+.brand small{
+ display:block;
+ font-size:9px;
+ letter-spacing:4px;
+ color:#82909b;
+ margin-top:5px;
+}
+.wave{
+ font-size:15px;
+ letter-spacing:4px;
+ color:#aaa;
+}
+.wave b{
+ color:#ff3545;
+ font-size:28px;
+}
+.online{
+ color:#00e8a1;
+ font-size:11px;
+ letter-spacing:2px;
+}
+.left-panel,.right-panel{
+ position:absolute;
+ top:105px;
+ padding:18px;
+ background:#090e15dd;
+ border:1px solid #3b2630;
+ backdrop-filter:blur(12px);
+ box-shadow:0 0 30px #ff18320c;
+}
+.left-panel{
+ left:20px;
+ width:240px;
+}
+.right-panel{
+ right:20px;
+ width:230px;
+}
+.label,h3{
+ color:#ff4555;
+ font-size:10px;
+ letter-spacing:3px;
+ margin:0 0 18px;
+}
+.health-text,.ammo-text{
+ font-size:10px;
+ letter-spacing:2px;
+ color:#9daab4;
+ margin-top:14px;
+}
+.health-text b,.ammo-text b{
+ float:right;
+ color:white;
+ font-size:14px;
+}
+.bar{
+ height:9px;
+ background:#252c33;
+ margin-top:9px;
+ overflow:hidden;
+ border-radius:5px;
+}
+#healthbar{
+ height:100%;
+ width:100%;
+ background:linear-gradient(90deg,#ff243d,#ff8653);
+ box-shadow:0 0 12px #ff3545;
+}
+.ammo-bar div{
+ height:100%;
+ width:100%;
+ background:#ffb32f;
+}
+.stats{
+ display:flex;
+ justify-content:space-between;
+ margin-top:20px;
+ color:#8999a8;
+ font-size:10px;
+ letter-spacing:2px;
+}
+.stats b{
+ display:block;
+ color:white;
+ font-size:20px;
+ margin-top:7px;
+}
+#leaderboard .entry{
+ display:flex;
+ justify-content:space-between;
+ padding:9px 0;
+ border-bottom:1px solid #29313a;
+ font-size:11px;
+}
+#notice{
+ position:absolute;
+ top:28%;
+ width:100%;
+ text-align:center;
+ font-size:34px;
+ font-weight:1000;
+ color:#ff3545;
+ letter-spacing:5px;
+ text-shadow:0 0 30px #ff001f;
+}
+.bottom{
+ position:absolute;
+ bottom:20px;
+ left:50%;
+ transform:translateX(-50%);
+ display:flex;
+ gap:22px;
+ color:#9aabb7;
+ font-size:10px;
+ letter-spacing:2px;
+ white-space:nowrap;
+}
+#crosshair{
+ position:absolute;
+ width:20px;
+ height:20px;
+ border:1px solid #ff4657;
+ border-radius:50%;
+ transform:translate(-50%,-50%);
+}
+#menu{
+ position:fixed;
+ inset:0;
+ z-index:10;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ background:radial-gradient(ellipse,#35121b,#08090b 70%);
+}
+.menu-box{
+ width:min(520px,92vw);
+ padding:40px;
+ text-align:center;
+ background:#0b0e14f5;
+ border:1px solid #8e2636;
+ border-radius:12px;
+ box-shadow:0 0 90px #ff142533;
+}
+.warning{
+ color:#ff4555;
+ font-size:10px;
+ letter-spacing:4px;
+}
+h1{
+ font-size:58px;
+ line-height:1;
+ letter-spacing:5px;
+ color:white;
+ text-shadow:0 0 25px #ff263c;
+}
+h1 span{color:#ff3545}
+.menu-box p{
+ color:#9eabb7;
+ font-size:13px;
+}
+input{
+ width:100%;
+ padding:15px;
+ margin:20px 0 12px;
+ background:#080c12;
+ border:1px solid #49303a;
+ border-radius:5px;
+ color:white;
+ font-size:16px;
+}
+button{
+ width:100%;
+ padding:17px;
+ border:0;
+ border-radius:5px;
+ background:linear-gradient(100deg,#ff263e,#a50927);
+ color:white;
+ font-weight:1000;
+ letter-spacing:3px;
+ cursor:pointer;
+}
+button:hover{filter:brightness(1.3)}
+#connection{
+ margin-top:18px;
+ color:#8494a2;
+ font-size:10px;
+ letter-spacing:2px;
+}
+.controls{
+ margin-top:30px;
+ color:#657481;
+ font-size:9px;
+ letter-spacing:1px;
+ line-height:2;
+}
+@media(max-width:700px){
+ .left-panel{top:90px;left:8px;width:175px;padding:12px}
+ .right-panel{top:90px;right:8px;width:155px;padding:10px}
+ .bottom{gap:8px;font-size:8px}
+ .brand{font-size:16px}
+ h1{font-size:43px}
+}
